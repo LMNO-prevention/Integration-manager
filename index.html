@@ -29,6 +29,16 @@
   @keyframes d{50%{opacity:1}}
   a.btn{display:inline-block;margin-top:6px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
   [hidden]{display:none!important}
+  /* Bandeau d'installation (affiché seulement dans le navigateur, jamais une fois l'appli installée) */
+  #install{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;max-width:520px;margin:0 auto;
+    background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:14px 16px;display:flex;gap:12px;align-items:center}
+  #install img{width:44px;height:44px;border-radius:12px;flex:none}
+  #install .t{flex:1;min-width:0;font-size:14px;line-height:1.35}
+  #install .t b{display:block;font-size:15px}
+  #install .acts{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+  #install button{border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+  #install .go{background:var(--accent);color:#fff}
+  #install .later{background:none;color:var(--muted);padding:4px}
   @media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.8}}
 </style>
 </head>
@@ -44,6 +54,11 @@
       <a class="btn" id="open" href="#" target="_blank" rel="noopener">Ouvrir dans le navigateur</a>
     </div>
   </div>
+</div>
+<div id="install" role="dialog" aria-label="Installer l'application" hidden>
+  <img src="icon-192.png" alt="">
+  <div class="t"><b>Installe Intégration manager</b><span id="install-txt">Une icône sur ton écran d'accueil, et l'appli s'ouvre en plein écran.</span></div>
+  <div class="acts"><button class="go" id="install-go">Installer</button><button class="later" id="install-later">Plus tard</button></div>
 </div>
 <iframe id="app" title="Intégration manager" allow="autoplay; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 <script>
@@ -66,6 +81,23 @@
   var t=setTimeout(function(){ slow.hidden=false; },9000);
   frame.addEventListener("load",function(){ clearTimeout(t); splash.classList.add("out"); });
   frame.src=SENTIER_URL+"?pwa=1";
+  // Proposition d'installation : Android et PC (Chrome, Edge) via le bouton ; iPhone avec la marche à suivre.
+  (function(){
+    var box=document.getElementById("install"), go=document.getElementById("install-go"), later=document.getElementById("install-later"), txt=document.getElementById("install-txt");
+    var standalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    var KEY="im-install-plus-tard", snooze=0; try{ snooze=Number(localStorage.getItem(KEY)||0); }catch(e){}
+    if(standalone||Date.now()<snooze) return;
+    var deferred=null;
+    later.addEventListener("click",function(){ box.hidden=true; try{ localStorage.setItem(KEY,String(Date.now()+7*864e5)); }catch(e){} });
+    window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); deferred=e; setTimeout(function(){ box.hidden=false; },1500); });
+    go.addEventListener("click",function(){
+      if(deferred){ deferred.prompt(); deferred.userChoice.then(function(){ deferred=null; box.hidden=true; }); }
+      else box.hidden=true;
+    });
+    window.addEventListener("appinstalled",function(){ box.hidden=true; });
+    var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
+    if(ios){ txt.textContent="Touche le bouton Partager, puis « Sur l'écran d'accueil »."; go.textContent="Compris"; setTimeout(function(){ box.hidden=false; },1500); }
+  })();
   if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
 </script>
